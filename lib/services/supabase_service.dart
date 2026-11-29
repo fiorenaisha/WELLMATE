@@ -18,7 +18,7 @@ class SupabaseService {
     try {
       await Supabase.initialize(
         url: supabaseUrl,
-        anonKey: supabaseAnonKey,
+        publishableKey: supabaseAnonKey,
       );
       debugPrint('Koneksi Supabase berhasil diinisialisasi!');
     } catch (e) {

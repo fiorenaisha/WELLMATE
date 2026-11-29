@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'features/fittrack/fittrackscreen.dart';
+import 'providers/fittrack_provider.dart';
 import 'services/supabase_service.dart';
+import 'theme/app_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -8,7 +11,13 @@ void main() async {
   // Inisialisasi koneksi database Supabase
   await SupabaseService.initialize();
 
-  runApp(const MyApp());
+  // Membungkus MyApp dengan ChangeNotifierProvider untuk state global
+  runApp(
+    ChangeNotifierProvider(
+      create: (_) => FitTrackProvider(),
+      child: const MyApp(),
+    ),
+  );
 }
 
 class MyApp extends StatelessWidget {
@@ -21,14 +30,7 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       // Mengatur scroll agar smooth (bouncing) dan menonaktifkan efek stretch di seluruh aplikasi
       scrollBehavior: const AppScrollBehavior(),
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF000000),
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFFDB913),
-          brightness: Brightness.dark,
-        ),
-      ),
+      theme: AppTheme.darkTheme,
       home: const FitTrackScreen(),
     );
   }
