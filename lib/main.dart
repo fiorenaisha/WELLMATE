@@ -1,144 +1,66 @@
-
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import 'services/supabase_service.dart';
+import 'package:provider/provider.dart';
 
-// MAIN FUNCTION & SUPABASE INITIALIZATION
+import 'features/auth/auth_gate.dart';
+import 'features/fittrack/fittrack_entry.dart';
+import 'providers/auth_provider.dart';
+import 'providers/fittrack_provider.dart';
+import 'services/auth_service.dart';
+import 'services/supabase_service.dart';
+import 'theme/app_theme.dart';
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // SUPABASE CONFIGURATION
-  const supabaseUrl =
-      String.fromEnvironment('SUPABASE_URL');
+  // Inisialisasi koneksi database Supabase
+  await SupabaseService.initialize();
 
-  const supabaseKey =
-      String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
-
-  if (supabaseUrl.isEmpty || supabaseKey.isEmpty) {
-    throw StateError(
-      'Supabase URL or publishable key is missing.',
-    );
-  }
-
-  // INITIALIZE SUPABASE
-  await Supabase.initialize(
-    url: supabaseUrl,
-    publishableKey: supabaseKey,
+  // State global aplikasi (Provider)
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AuthProvider(AuthService())),
+        ChangeNotifierProvider(create: (_) => FitTrackProvider()),
+      ],
+      child: const MyApp(),
+    ),
   );
-
-  debugPrint('Supabase initialized successfully!');
-
-  // RUN FLUTTER APPLICATION
-  runApp(const MyApp());
-
-  // TEST DATABASE CONNECTION
-  try {
-    final rowCount =
-        await SupabaseService.testConnection();
-
-    debugPrint('Database connection successful!');
-    debugPrint('Visible rows: $rowCount');
-  } catch (error) {
-    debugPrint('Database connection failed: $error');
-  }
 }
 
-// SUPABASE CLIENT
-final supabase = Supabase.instance.client;
-
-// MAIN APPLICATION
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      debugShowCheckedModeBanner: false,
       title: 'WellMate',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.deepPurple,
-        ),
-        useMaterial3: true,
-      ),
-      home: const MyHomePage(
-        title: 'WellMate',
-      ),
+      debugShowCheckedModeBanner: false,
+      // Scroll bouncing tanpa efek stretch di seluruh aplikasi
+      scrollBehavior: const AppScrollBehavior(),
+      theme: AppTheme.darkTheme,
+      // Belum login: Welcome. Sudah login: FitTrack (memuat progres user).
+      home: const AuthGate(signedIn: FitTrackEntry()),
     );
   }
 }
 
-// HOME PAGE
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({
-    super.key,
-    required this.title,
-  });
-
-  final String title;
+/// Custom ScrollBehavior untuk menghilangkan efek stretch overscroll (melar)
+/// dan menerapkan BouncingScrollPhysics yang smooth di seluruh aplikasi.
+class AppScrollBehavior extends MaterialScrollBehavior {
+  const AppScrollBehavior();
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
-}
-
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
-
-  void _incrementCounter() {
-    setState(() {
-      _counter++;
-    });
+  ScrollPhysics getScrollPhysics(BuildContext context) {
+    return const BouncingScrollPhysics();
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor:
-            Theme.of(context).colorScheme.inversePrimary,
-        title: Text(widget.title),
-      ),
-
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Text(
-              'Welcome to WellMate!',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            const Text(
-              'Flutter & Supabase Integration',
-              style: TextStyle(fontSize: 16),
-            ),
-
-            const SizedBox(height: 24),
-
-            const Text(
-              'You have pushed the button this many times:',
-            ),
-
-            Text(
-              '$_counter',
-              style: Theme.of(context)
-                  .textTheme
-                  .headlineMedium,
-            ),
-          ],
-        ),
-      ),
-
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
-      ),
-    );
+  Widget buildOverscrollIndicator(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) {
+    // Mengembalikan child langsung tanpa membungkusnya dengan StretchingOverscrollIndicator
+    return child;
   }
 }
