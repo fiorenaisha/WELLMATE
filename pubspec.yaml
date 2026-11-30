@@ -39,6 +39,12 @@ dependencies:
   # Provider untuk state management antar halaman
   provider: ^6.1.2
 
+  # Supabase Flutter SDK untuk menghubungkan database ke aplikasi
+  supabase_flutter: ^2.8.0
+
+  # Provider untuk state management antar halaman
+  provider: ^6.1.2
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
