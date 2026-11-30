@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../services/auth_service.dart';
+import '../services/auth_service.dart';
 
 // State management autentikasi (menggunakan Provider)
 class AuthProvider extends ChangeNotifier {
