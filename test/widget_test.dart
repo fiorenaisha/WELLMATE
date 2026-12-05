@@ -1,127 +1,110 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:praktikum_flutter_app/features/auth/auth_gate.dart';
-import 'package:praktikum_flutter_app/features/auth/login_screen.dart';
-import 'package:praktikum_flutter_app/features/auth/register_screen.dart';
-import 'package:praktikum_flutter_app/providers/auth_provider.dart';
-import 'package:praktikum_flutter_app/services/auth_service.dart';
-import 'package:praktikum_flutter_app/theme/app_theme.dart';
-import 'package:provider/provider.dart';
+import 'package:praktikum_flutter_app/app/app_scope.dart';
+import 'package:praktikum_flutter_app/core/storage/local_store.dart';
+import 'package:praktikum_flutter_app/core/theme/app_theme.dart';
+import 'package:praktikum_flutter_app/features/auth/data/auth_store.dart';
+import 'package:praktikum_flutter_app/features/auth/data/user_profile.dart';
+import 'package:praktikum_flutter_app/features/auth/presentation/welcome_screen.dart';
+import 'package:praktikum_flutter_app/features/challenge/data/challenge_store.dart';
+import 'package:praktikum_flutter_app/features/fitconnect/data/social_store.dart';
+import 'package:praktikum_flutter_app/features/fittrack/data/activity_store.dart';
+import 'package:praktikum_flutter_app/features/nutrifit/data/recipes.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-import 'support/fake_auth_service.dart';
-
-// Membungkus layar dengan tema dan AuthProvider palsu
-Widget _wrap(Widget child, AuthProvider provider) {
-  return ChangeNotifierProvider<AuthProvider>.value(
-    value: provider,
-    child: MaterialApp(theme: AppTheme.darkTheme, home: child),
+Future<AppServices> _services() async {
+  SharedPreferences.setMockInitialValues({});
+  final store = await LocalStore.open();
+  final auth = AuthStore(store)..load();
+  return AppServices(
+    auth: auth,
+    activity: ActivityStore(store),
+    challenges: ChallengeStore(store),
+    social: SocialStore(),
   );
 }
 
-void _useTallScreen(WidgetTester tester) {
-  tester.view.physicalSize = const Size(800, 1800);
-  tester.view.devicePixelRatio = 1.0;
-  addTearDown(tester.view.resetPhysicalSize);
-  addTearDown(tester.view.resetDevicePixelRatio);
-}
-
 void main() {
-  late FakeAuthService service;
-  late AuthProvider provider;
+  group('AuthStore (akun lokal)', () {
+    test('register lalu login dengan password benar & salah', () async {
+      final s = await _services();
+      final error = await s.auth.register(
+        email: 'Maul@Mail.com',
+        password: 'rahasia123',
+        profile: UserProfile(name: 'Maul'),
+      );
+      expect(error, isNull);
+      expect(s.auth.currentUser?.email, 'maul@mail.com');
 
-  setUp(() {
-    service = FakeAuthService();
-    provider = AuthProvider(service);
+      await s.auth.logout();
+      expect(s.auth.isLoggedIn, isFalse);
+
+      expect(await s.auth.login(email: 'maul@mail.com', password: 'salah'), isNotNull);
+      expect(await s.auth.login(email: 'maul@mail.com', password: 'rahasia123'), isNull);
+      expect(s.auth.currentUser?.name, 'Maul');
+    });
+
+    test('email yang sama tidak bisa didaftarkan dua kali', () async {
+      final s = await _services();
+      await s.auth.register(email: 'a@b.co', password: '123456', profile: UserProfile());
+      final error = await s.auth.register(email: 'a@b.co', password: '123456', profile: UserProfile());
+      expect(error, isNotNull);
+    });
   });
 
-  tearDown(() => provider.dispose());
+  group('ActivityStore', () {
+    test('streak, kalori hari ini, dan total', () async {
+      final s = await _services();
+      await s.auth.register(email: 'x@y.co', password: '123456', profile: UserProfile(weightKg: 70));
+      final now = DateTime.now();
+      for (final daysAgo in [0, 1, 2]) {
+        await s.activity.addWorkout(WorkoutLog(
+          date: now.subtract(Duration(days: daysAgo)),
+          programId: 'insane-six-pack',
+          programName: 'Insane Six Pack',
+          calories: 95,
+          minutes: 10,
+          exercises: 12,
+        ));
+      }
+      expect(s.activity.currentStreak, 3);
+      expect(s.activity.bestStreak, 3);
+      expect(s.activity.caloriesToday, 95);
+      expect(s.activity.totalMinutes, 30);
+      expect(s.activity.currentWeight, 70);
+    });
+  });
 
-  testWidgets('AuthGate menampilkan Welcome saat belum login', (tester) async {
-    _useTallScreen(tester);
+  group('ChallengeStore', () {
+    test('join dan check-in menambah progres', () async {
+      final s = await _services();
+      await s.auth.register(email: 'c@d.co', password: '123456', profile: UserProfile());
+      await s.challenges.join('push-up-30');
+      await s.challenges.checkIn('push-up-30', 18);
+      final p = s.challenges.progressOf('push-up-30')!;
+      expect(p.checkIns.length, 1);
+      expect(p.totalReps, 18);
+      expect(p.checkedInToday, isTrue);
+    });
+  });
+
+  group('NutriFit', () {
+    test('filter budget bisa menghasilkan daftar kosong (empty state)', () {
+      const budget = BudgetRange('10k - 20k', 10, 20);
+      expect(Recipes.inCategory('Breakfast', budget: budget).map((r) => r.name), ['Tofu Scramble', 'Protein Pasta Salad']);
+      expect(Recipes.inCategory('Soup'), isEmpty);
+    });
+  });
+
+  testWidgets('Welcome screen menampilkan Get Started & Log in', (tester) async {
+    final services = await _services();
     await tester.pumpWidget(
-      _wrap(const AuthGate(signedIn: Text('HALAMAN UTAMA')), provider),
+      AppScope(
+        services: services,
+        child: MaterialApp(theme: AppTheme.dark(), home: const WelcomeScreen()),
+      ),
     );
-
-    expect(find.text('Welcome to WellMate'), findsOneWidget);
-    expect(find.text('HALAMAN UTAMA'), findsNothing);
-  });
-
-  testWidgets('AuthGate pindah ke halaman utama setelah login', (tester) async {
-    _useTallScreen(tester);
-    await tester.pumpWidget(
-      _wrap(const AuthGate(signedIn: Text('HALAMAN UTAMA')), provider),
-    );
-
-    service.emitUser(FakeAuthService.buildUser());
-    await tester.pump();
-    await tester.pump();
-
-    expect(find.text('HALAMAN UTAMA'), findsOneWidget);
-    expect(find.text('Welcome to WellMate'), findsNothing);
-  });
-
-  testWidgets('Login: form kosong menampilkan pesan validasi', (tester) async {
-    _useTallScreen(tester);
-    await tester.pumpWidget(_wrap(const LoginScreen(), provider));
-
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Log in'));
-    await tester.pump();
-
-    expect(find.text('Masukkan email.'), findsOneWidget);
-    expect(find.text('Masukkan password.'), findsOneWidget);
-    expect(service.signInCalls, 0);
-  });
-
-  testWidgets('Login: kredensial salah menampilkan pesan error', (tester) async {
-    _useTallScreen(tester);
-    service.failure = const AuthFailure(
-      'Email atau password salah.',
-      code: 'invalid_credentials',
-    );
-    await tester.pumpWidget(_wrap(const LoginScreen(), provider));
-
-    await tester.enterText(find.byType(TextFormField).at(0), 'ren@example.com');
-    await tester.enterText(find.byType(TextFormField).at(1), 'salah');
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Log in'));
-    await tester.pump();
-    await tester.pump();
-
-    expect(service.signInCalls, 1);
-    expect(find.text('Email atau password salah.'), findsOneWidget);
-  });
-
-  testWidgets('Register: password tidak sama ditolak', (tester) async {
-    _useTallScreen(tester);
-    await tester.pumpWidget(_wrap(const RegisterScreen(), provider));
-
-    await tester.enterText(find.byType(TextFormField).at(0), 'Ren');
-    await tester.enterText(find.byType(TextFormField).at(1), 'ren@example.com');
-    await tester.enterText(find.byType(TextFormField).at(2), 'secret1');
-    await tester.enterText(find.byType(TextFormField).at(3), 'secret2');
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Sign Up'));
-    await tester.pump();
-
-    expect(find.text('Kedua password harus sama.'), findsOneWidget);
-    expect(service.signUpCalls, 0);
-  });
-
-  testWidgets('Register: berhasil membuka layar cek email', (tester) async {
-    _useTallScreen(tester);
-    await tester.pumpWidget(_wrap(const RegisterScreen(), provider));
-
-    await tester.enterText(find.byType(TextFormField).at(0), 'Ren');
-    await tester.enterText(find.byType(TextFormField).at(1), 'ren@example.com');
-    await tester.enterText(find.byType(TextFormField).at(2), 'secret1');
-    await tester.enterText(find.byType(TextFormField).at(3), 'secret1');
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Sign Up'));
-    await tester.pump();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-
-    expect(service.signUpCalls, 1);
-    expect(find.text('Cek email kamu'), findsOneWidget);
-
-    // Timer cooldown dihentikan saat layar dilepas
-    await tester.pumpWidget(const SizedBox());
+    expect(find.text('Get Started'), findsOneWidget);
+    expect(find.text('Better Living.'), findsOneWidget);
   });
 }
