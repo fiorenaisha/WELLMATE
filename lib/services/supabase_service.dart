@@ -28,4 +28,10 @@ class SupabaseService {
 
   // Mengakses client Supabase untuk operasi database (CRUD)
   static SupabaseClient get client => Supabase.instance.client;
+
+  // Dari feature/supabase-connection: uji koneksi ke tabel connection_test
+  static Future<int> testConnection() async {
+    final data = await client.from('connection_test').select('id').limit(1);
+    return data.length;
+  }
 }
