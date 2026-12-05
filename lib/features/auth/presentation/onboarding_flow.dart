@@ -42,7 +42,6 @@ enum _Step {
 
 class _OnboardingFlowState extends State<OnboardingFlow> {
   final UserProfile _draft = UserProfile(gender: '', goal: '', trainingDays: <int>[]);
-  final PageController _pages = PageController();
   int _index = 0;
 
   // Nilai sementara untuk layar angka & nama.
@@ -52,12 +51,15 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   final TextEditingController _name = TextEditingController();
   String _activity = '';
   String _commitment = '';
+  Timer? _advanceTimer;
+  bool _isTransitioning = false;
+  bool _finishStarted = false;
 
   static const List<_Step> _steps = _Step.values;
 
   @override
   void dispose() {
-    _pages.dispose();
+    _advanceTimer?.cancel();
     _age.dispose();
     _height.dispose();
     _weight.dispose();
@@ -66,32 +68,43 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   }
 
   void _next() {
+    if (_isTransitioning || _index >= _steps.length - 1) return;
     FocusScope.of(context).unfocus();
-    if (_index >= _steps.length - 1) return;
-    setState(() => _index++);
-    _pages.animateToPage(
-      _index,
-      duration: const Duration(milliseconds: 320),
-      curve: Curves.easeOutCubic,
-    );
-    if (_steps[_index] == _Step.loading) _finish();
+    _moveTo(_index + 1);
   }
 
   void _back() {
+    _advanceTimer?.cancel();
+    _advanceTimer = null;
+    _isTransitioning = false;
     FocusScope.of(context).unfocus();
+
     if (_index == 0) {
       Navigator.of(context).maybePop();
       return;
     }
-    setState(() => _index--);
-    _pages.animateToPage(
-      _index,
-      duration: const Duration(milliseconds: 280),
-      curve: Curves.easeOutCubic,
-    );
+
+    _moveTo(_index - 1);
+  }
+
+  void _moveTo(int nextIndex) {
+    if (nextIndex < 0 || nextIndex >= _steps.length) return;
+
+    _advanceTimer?.cancel();
+    setState(() => _index = nextIndex);
+    _isTransitioning = true;
+    _advanceTimer = Timer(const Duration(milliseconds: 280), () {
+      if (!mounted) return;
+      _advanceTimer = null;
+      _isTransitioning = false;
+    });
+
+    if (_steps[nextIndex] == _Step.loading) _finish();
   }
 
   Future<void> _finish() async {
+    if (_finishStarted) return;
+    _finishStarted = true;
     _draft
       ..age = int.tryParse(_age.text) ?? 20
       ..heightCm = int.tryParse(_height.text) ?? 170
@@ -136,10 +149,18 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                   ),
                 ),
               Expanded(
-                child: PageView(
-                  controller: _pages,
-                  physics: const NeverScrollableScrollPhysics(),
-                  children: [for (final s in _steps) _buildStep(s)],
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 240),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: child,
+                  ),
+                  child: SizedBox.expand(
+                    key: ValueKey<_Step>(step),
+                    child: _buildStep(step),
+                  ),
                 ),
               ),
             ],
@@ -224,7 +245,10 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                 image: Assets.goalGain,
                 selected: _draft.goal == 'Gain muscle',
                 imageWidth: 178,
-                onTap: () => _pickAndNext(() => _draft.goal = 'Gain muscle'),
+                onTap: () => _pickAndNext(() {
+                  if (_draft.goal != 'Gain muscle') _draft.focusAreas.clear();
+                  _draft.goal = 'Gain muscle';
+                }),
               ),
               const SizedBox(height: 16),
               _ImageChoice(
@@ -232,22 +256,35 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                 image: Assets.goalLose,
                 selected: _draft.goal == 'Lose weight',
                 imageWidth: 178,
-                onTap: () => _pickAndNext(() => _draft.goal = 'Lose weight'),
+                onTap: () => _pickAndNext(() {
+                  if (_draft.goal != 'Lose weight') _draft.focusAreas.clear();
+                  _draft.goal = 'Lose weight';
+                }),
               ),
             ],
           ),
         );
       case _Step.focus:
+        final focusOptions = _draft.goal == 'Lose weight'
+            ? const [
+                'Reduce body fat',
+                'Improve endurance',
+                'Build full-body strength',
+                'Improve daily activity',
+              ]
+            : const [
+                'Visible Abs',
+                'Defined Chest',
+                'Big Arms',
+                'Broad Shoulders',
+                'Wide Back',
+                'Strong Legs',
+              ];
         return _MultiChoicePage(
-          title: 'What do you want to focus on?',
-          options: const [
-            'Visible Abs',
-            'Defined Chest',
-            'Big Arms',
-            'Broad Shoulders',
-            'Wide Back',
-            'Strong Legs',
-          ],
+          title: _draft.goal == 'Lose weight'
+              ? 'What do you want to focus on for weight loss?'
+              : 'What do you want to focus on?',
+          options: focusOptions,
           selected: _draft.focusAreas,
           onChanged: () => setState(() {}),
           onContinue: _next,
@@ -343,9 +380,16 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   }
 
   void _pickAndNext(VoidCallback pick) {
+    if (_isTransitioning || (_advanceTimer?.isActive ?? false)) return;
+
     setState(pick);
-    Timer(const Duration(milliseconds: 260), () {
-      if (mounted) _next();
+    _isTransitioning = true;
+    _advanceTimer?.cancel();
+    _advanceTimer = Timer(const Duration(milliseconds: 260), () {
+      if (!mounted) return;
+      _advanceTimer = null;
+      _isTransitioning = false;
+      _next();
     });
   }
 }
