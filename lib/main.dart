@@ -1,66 +1,34 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter/services.dart';
 
-import 'features/auth/auth_gate.dart';
-import 'features/fittrack/fittrack_entry.dart';
-import 'providers/auth_provider.dart';
-import 'providers/fittrack_provider.dart';
-import 'services/auth_service.dart';
+import 'app/app.dart';
+import 'app/app_scope.dart';
+import 'core/storage/local_store.dart';
+import 'features/auth/data/auth_store.dart';
+import 'features/challenge/data/challenge_store.dart';
+import 'features/fitconnect/data/social_store.dart';
+import 'features/fittrack/data/activity_store.dart';
 import 'services/supabase_service.dart';
-import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Inisialisasi koneksi database Supabase
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
+
+  // Inisialisasi koneksi Supabase (dari branch feature/fittrack-nutrifit).
+  // Hanya koneksi: aplikasi belum membaca/menulis tabel Supabase.
   await SupabaseService.initialize();
 
-  // State global aplikasi (Provider)
-  runApp(
-    MultiProvider(
-      providers: [
-        ChangeNotifierProvider(create: (_) => AuthProvider(AuthService())),
-        ChangeNotifierProvider(create: (_) => FitTrackProvider()),
-      ],
-      child: const MyApp(),
-    ),
+  final store = await LocalStore.open();
+  final auth = AuthStore(store)..load();
+
+  final services = AppServices(
+    auth: auth,
+    activity: ActivityStore(store),
+    challenges: ChallengeStore(store),
+    social: SocialStore(),
   );
-}
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'WellMate',
-      debugShowCheckedModeBanner: false,
-      // Scroll bouncing tanpa efek stretch di seluruh aplikasi
-      scrollBehavior: const AppScrollBehavior(),
-      theme: AppTheme.darkTheme,
-      // Belum login: Welcome. Sudah login: FitTrack (memuat progres user).
-      home: const AuthGate(signedIn: FitTrackEntry()),
-    );
-  }
-}
-
-/// Custom ScrollBehavior untuk menghilangkan efek stretch overscroll (melar)
-/// dan menerapkan BouncingScrollPhysics yang smooth di seluruh aplikasi.
-class AppScrollBehavior extends MaterialScrollBehavior {
-  const AppScrollBehavior();
-
-  @override
-  ScrollPhysics getScrollPhysics(BuildContext context) {
-    return const BouncingScrollPhysics();
-  }
-
-  @override
-  Widget buildOverscrollIndicator(
-    BuildContext context,
-    Widget child,
-    ScrollableDetails details,
-  ) {
-    // Mengembalikan child langsung tanpa membungkusnya dengan StretchingOverscrollIndicator
-    return child;
-  }
+  runApp(AppScope(services: services, child: const WellMateApp()));
 }
