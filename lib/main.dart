@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -11,24 +12,44 @@ import 'features/fittrack/data/activity_store.dart';
 import 'services/supabase_service.dart';
 
 Future<void> main() async {
+  // 1. Inisialisasi Flutter.
   WidgetsFlutterBinding.ensureInitialized();
 
-  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-  SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
+  // 2. Pengaturan tampilan aplikasi.
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.portraitUp,
+  ]);
 
-  // Inisialisasi koneksi Supabase (dari branch feature/fittrack-nutrifit).
-  // Hanya koneksi: aplikasi belum membaca/menulis tabel Supabase.
+  SystemChrome.setSystemUIOverlayStyle(
+    SystemUiOverlayStyle.light,
+  );
+
+  // 3. Inisialisasi Supabase.
+  // SDK memulihkan sesi Auth yang masih tersimpan.
   await SupabaseService.initialize();
 
-  final store = await LocalStore.open();
-  final auth = AuthStore(store)..load();
+  // 4. Inisialisasi penyimpanan lokal.
+  // Masih dibutuhkan FitTrack dan Challenge
+  // selama CRUD Supabase belum selesai.
+  final localStore = await LocalStore.open();
 
+  // 5. Inisialisasi Authentication.
+  final auth = AuthStore(localStore);
+  auth.load();
+
+  // 6. Inisialisasi seluruh layanan WellMate.
   final services = AppServices(
     auth: auth,
-    activity: ActivityStore(store),
-    challenges: ChallengeStore(store),
+    activity: ActivityStore(localStore),
+    challenges: ChallengeStore(localStore),
     social: SocialStore(),
   );
 
-  runApp(AppScope(services: services, child: const WellMateApp()));
+  // 7. Jalankan aplikasi WellMate.
+  runApp(
+    AppScope(
+      services: services,
+      child: const WellMateApp(),
+    ),
+  );
 }
