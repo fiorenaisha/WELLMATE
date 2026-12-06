@@ -64,41 +64,46 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
           final logoScale = 0.7 + 0.45 * Curves.easeOutBack.transform((t / 0.6).clamp(0.0, 1.0).toDouble());
           final wordmark = ((t - 0.72) / 0.2).clamp(0.0, 1.0).toDouble();
           final size = MediaQuery.of(context).size;
-          return Stack(
-            alignment: Alignment.center,
-            children: [
-              Positioned.fill(
-                child: Opacity(
-                  opacity: (1 - sweepOut).clamp(0.0, 1.0).toDouble(),
-                  child: CustomPaint(
-                    painter: _SweepPainter(progress: sweepIn),
-                    size: size,
-                  ),
-                ),
-              ),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Transform.scale(
-                    scale: logoScale,
-                    child: Image.asset(Assets.logo, width: 140),
-                  ),
-                  const SizedBox(height: 18),
-                  Opacity(
-                    opacity: wordmark,
-                    child: Text(
-                      'WELLMATE',
-                      style: AppText.m(
-                        24,
-                        weight: FontWeight.w500,
-                        color: AppColors.button,
-                        letterSpacing: 9,
-                      ),
+          return SizedBox.expand(
+            child: Stack(
+              fit: StackFit.expand,
+              alignment: Alignment.center,
+              children: [
+                Positioned.fill(
+                  child: Opacity(
+                    opacity: (1 - sweepOut).clamp(0.0, 1.0).toDouble(),
+                    child: CustomPaint(
+                      painter: _SweepPainter(progress: sweepIn),
+                      size: size,
                     ),
                   ),
-                ],
-              ),
-            ],
+                ),
+                Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Transform.scale(
+                        scale: logoScale,
+                        child: Image.asset(Assets.logo, width: 140),
+                      ),
+                      const SizedBox(height: 18),
+                      Opacity(
+                        opacity: wordmark,
+                        child: Text(
+                          'WELLMATE',
+                          style: AppText.m(
+                            24,
+                            weight: FontWeight.w500,
+                            color: AppColors.button,
+                            letterSpacing: 9,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           );
         },
       ),
