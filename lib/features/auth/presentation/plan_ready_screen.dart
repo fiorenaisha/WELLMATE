@@ -105,13 +105,20 @@ class _PlanReadyScreenState extends State<PlanReadyScreen> {
               ),
             ),
           ),
-          if (_sheetOpen)
-            Positioned.fill(
-              child: GestureDetector(
-                onTap: () => setState(() => _sheetOpen = false),
-                child: const ColoredBox(color: Color(0x8C000000)),
+          Positioned.fill(
+            child: IgnorePointer(
+              ignoring: !_sheetOpen,
+              child: AnimatedOpacity(
+                opacity: _sheetOpen ? 1.0 : 0.0,
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOut,
+                child: GestureDetector(
+                  onTap: () => setState(() => _sheetOpen = false),
+                  child: const ColoredBox(color: Color(0x8C000000)),
+                ),
               ),
             ),
+          ),
           AnimatedPositioned(
             duration: const Duration(milliseconds: 320),
             curve: Curves.easeOutCubic,

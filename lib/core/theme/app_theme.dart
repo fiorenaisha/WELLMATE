@@ -1,3 +1,5 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
@@ -55,6 +57,16 @@ class AppTheme {
 
     return base.copyWith(
       splashFactory: InkRipple.splashFactory,
+      // Transisi geser halus yang konsisten di Android, iOS, dan Web
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
+        },
+      ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.surfaceRaised,
@@ -79,10 +91,17 @@ class AppTheme {
   }
 }
 
-/// Bouncing scroll tanpa efek stretch, dari branch feature/fittrack-nutrifit
-/// (Christabel Arrowina), dipakai di seluruh aplikasi.
+/// Bouncing scroll tanpa efek stretch, plus dukungan drag mouse/trackpad di Web.
 class AppScrollBehavior extends MaterialScrollBehavior {
   const AppScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.trackpad,
+        PointerDeviceKind.stylus,
+      };
 
   @override
   ScrollPhysics getScrollPhysics(BuildContext context) {

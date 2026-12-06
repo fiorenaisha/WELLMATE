@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
@@ -392,6 +393,10 @@ class WmImage extends StatelessWidget {
           child: const Icon(Icons.image_not_supported_outlined, color: AppColors.textMuted),
         );
     if (isFile) {
+      // Di Web (localhost Chrome), file pilihan image_picker memakai URL blob
+      if (kIsWeb) {
+        return Image.network(path, fit: fit, alignment: alignment, errorBuilder: error);
+      }
       return Image.file(File(path), fit: fit, alignment: alignment, errorBuilder: error);
     }
     return Image.asset(path, fit: fit, alignment: alignment, errorBuilder: error);
@@ -530,4 +535,42 @@ String clock(DateTime t) => '${twoDigits(t.hour)}.${twoDigits(t.minute)}';
 String clockAmPm(DateTime t) {
   final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
   return '${twoDigits(h)}:${twoDigits(t.minute)} ${t.hour < 12 ? 'AM' : 'PM'}';
+}
+
+/// Efek tekan halus (mengecil ringan saat disentuh) untuk kartu agar terasa responsif.
+class TapScale extends StatefulWidget {
+  const TapScale({
+    super.key,
+    required this.onTap,
+    required this.child,
+    this.scale = 0.97,
+  });
+
+  final VoidCallback onTap;
+  final Widget child;
+  final double scale;
+
+  @override
+  State<TapScale> createState() => _TapScaleState();
+}
+
+class _TapScaleState extends State<TapScale> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapUp: (_) => setState(() => _pressed = false),
+      onTapCancel: () => setState(() => _pressed = false),
+      onTap: widget.onTap,
+      child: AnimatedScale(
+        scale: _pressed ? widget.scale : 1.0,
+        duration: const Duration(milliseconds: 110),
+        curve: Curves.easeOutCubic,
+        child: widget.child,
+      ),
+    );
+  }
 }

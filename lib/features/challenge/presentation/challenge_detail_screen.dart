@@ -90,7 +90,7 @@ class ChallengeDetailScreen extends StatelessWidget {
   ) {
     if (progress == null) {
       return PrimaryButton(
-        label: 'Join Challange',
+        label: 'Join Challenge',
         onPressed: () async {
           await store.join(c.id);
           if (!context.mounted) return;

@@ -129,7 +129,12 @@ class _ProgramDetailScreenState extends State<ProgramDetailScreen> {
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 21),
-                child: ExerciseList(groups: groups),
+                child: AnimatedSize(
+                  duration: const Duration(milliseconds: 260),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: ExerciseList(groups: groups),
+                ),
               ),
             ],
           ),
