@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
 import '../../core/assets.dart';
+import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/widgets/wm_widgets.dart';
 import '../challenge/presentation/challenge_list_screen.dart';
@@ -50,18 +51,39 @@ class FitTrackScreen extends StatelessWidget {
               ),
             ),
             CategoryCard(
-              title: 'Challange',
+              title: 'Challenge',
               image: Assets.catChallenge,
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => const ChallengeListScreen()),
               ),
             ),
             const SizedBox(height: 8),
-            Text('Weight', style: AppText.m(25, weight: FontWeight.w700)),
+            Row(
+              children: [
+                Text('Weight', style: AppText.m(25, weight: FontWeight.w700)),
+                const Spacer(),
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const StatsScreen()),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    child: Row(
+                      children: [
+                        Text('Lihat detail', style: AppText.m(11, color: AppColors.textMuted)),
+                        const SizedBox(width: 2),
+                        const Icon(Icons.chevron_right_rounded, size: 16, color: AppColors.textMuted),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 10),
             ListenableBuilder(
               listenable: activity,
-              builder: (context, _) => GestureDetector(
+              builder: (context, _) => TapScale(
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(builder: (_) => const StatsScreen()),
                 ),

@@ -33,7 +33,7 @@ class ChallengeListScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Challange', style: AppText.m(28, weight: FontWeight.w700)),
+                    Text('Challenge', style: AppText.m(28, weight: FontWeight.w700)),
                     const SizedBox(height: 14),
                     Text(
                       'Short daily challenges designed for a healthier, more active life',

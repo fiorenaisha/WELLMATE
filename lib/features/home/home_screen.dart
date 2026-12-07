@@ -387,7 +387,7 @@ class ActivityImageCard extends StatelessWidget {
             ],
           ),
         );
-    return GestureDetector(
+    return TapScale(
       onTap: onTap,
       child: Container(
         width: width,

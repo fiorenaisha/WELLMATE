@@ -127,7 +127,7 @@ class _FeaturedCard extends StatelessWidget {
           ),
           child: Text(t, style: AppText.m(9, weight: FontWeight.w600)),
         );
-    return GestureDetector(
+    return TapScale(
       onTap: () => openRecipe(context, recipe),
       child: Container(
         width: 308,

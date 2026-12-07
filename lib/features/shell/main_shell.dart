@@ -53,14 +53,39 @@ class MainShellState extends State<MainShell> {
       const NutriFitScreen(),
       const ProfileScreen(),
     ];
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      extendBody: true,
-      body: IndexedStack(index: _index, children: pages),
-      bottomNavigationBar: WmNavBar(
-        index: _index,
-        onTap: goTo,
-        onBubbleTap: _onBubbleTap,
+    return PopScope(
+      // Tombol Back di Android mengarahkan ke tab Home dulu sebelum keluar
+      canPop: _index == home,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _index != home) {
+          setState(() => _index = home);
+        }
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        extendBody: true,
+        body: Stack(
+          children: [
+            for (var i = 0; i < pages.length; i++)
+              IgnorePointer(
+                ignoring: i != _index,
+                child: TickerMode(
+                  enabled: i == _index,
+                  child: AnimatedOpacity(
+                    opacity: i == _index ? 1.0 : 0.0,
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                    child: pages[i],
+                  ),
+                ),
+              ),
+          ],
+        ),
+        bottomNavigationBar: WmNavBar(
+          index: _index,
+          onTap: goTo,
+          onBubbleTap: _onBubbleTap,
+        ),
       ),
     );
   }

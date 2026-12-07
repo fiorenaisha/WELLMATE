@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text.dart';
+import '../../../core/widgets/wm_widgets.dart';
 import '../data/recipes.dart';
 import 'recipe_detail_screen.dart';
 
@@ -122,7 +123,7 @@ class RecipeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return TapScale(
       onTap: () => openRecipe(context, recipe),
       child: Container(
         width: 278,
