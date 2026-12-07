@@ -1,132 +1,242 @@
-import 'dart:convert';
+import 'dart:async';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/storage/local_store.dart';
 import 'user_profile.dart';
 
-/// Akun lokal di perangkat (mock auth).
-///
-/// Sesuai keputusan proyek, Supabase tidak diubah, jadi login/register
-/// disimpan di perangkat. Password disimpan sebagai hash SHA-256 + salt,
-/// bukan teks asli. Untuk produksi, ganti kelas ini dengan Supabase Auth
-/// tanpa mengubah layar (layar hanya memanggil register/login/logout).
+/// Pengelola autentikasi pengguna WellMate.
 class AuthStore extends ChangeNotifier {
-  AuthStore(this._store);
+  AuthStore(this._store) {
+    _subscription = _auth.onAuthStateChange.listen(
+      (state) {
+        final session = state.session;
+
+        if (state.event == AuthChangeEvent.signedOut || session == null) {
+          _current = null;
+        } else {
+          _pendingConfirmationEmail = null;
+          _restoreProfile(session.user);
+        }
+
+        notifyListeners();
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        debugPrint('Supabase Auth error: $error');
+      },
+    );
+  }
 
   final LocalStore _store;
+  final GoTrueClient _auth = Supabase.instance.client.auth;
 
-  static const String _accountsKey = 'wm.accounts';
-  static const String _sessionKey = 'wm.session';
+  late final StreamSubscription<AuthState> _subscription;
 
-  final Map<String, _Account> _accounts = {};
   UserProfile? _current;
+  String? _pendingConfirmationEmail;
 
+  /// Profil pengguna yang sedang login.
   UserProfile? get currentUser => _current;
-  bool get isLoggedIn => _current != null;
 
-  void load() {
-    final raw = _store.readMap(_accountsKey) ?? {};
-    _accounts.clear();
-    raw.forEach((email, value) {
-      if (value is Map<String, dynamic>) {
-        _accounts[email] = _Account.fromJson(value);
-      }
-    });
-    final session = _store.readString(_sessionKey);
-    if (session != null && _accounts.containsKey(session)) {
-      _current = _accounts[session]!.profile;
-    }
-  }
+  /// Status login berdasarkan sesi Supabase.
+  bool get isLoggedIn => _auth.currentSession != null && _current != null;
+
+  /// UUID pengguna dari Supabase Authentication.
+  String? get userId => _auth.currentSession?.user.id;
+
+  /// Email yang menunggu konfirmasi.
+  String? get pendingConfirmationEmail => _pendingConfirmationEmail;
+
+  String _profileKey(String id) => 'wm.profile.$id';
 
   static String _normalize(String email) => email.trim().toLowerCase();
 
-  static String _hash(String email, String password) {
-    final bytes = utf8.encode('wellmate::$email::$password');
-    return sha256.convert(bytes).toString();
+  /// Memulihkan sesi ketika aplikasi dibuka.
+  void load() {
+    _restoreProfile(_auth.currentSession?.user);
+    notifyListeners();
   }
 
-  /// Mengembalikan pesan error, atau null jika berhasil.
+  /// Mengubah metadata Supabase menjadi UserProfile.
+  Map<String, dynamic> _metadataToProfile(Map<String, dynamic> metadata) {
+    return {
+      'name': metadata['nama'] ?? metadata['name'] ?? '',
+      'gender': metadata['jenis_kelamin'] ?? 'Male',
+      'age': metadata['umur'] ?? 20,
+      'birthday': metadata['tanggal_lahir'],
+      'heightCm': metadata['tinggi_badan_cm'] ?? 170,
+      'weightKg': metadata['berat_badan_kg'] ?? 65,
+      'goalWeightKg': metadata['target_berat_kg'],
+      'goal': metadata['tujuan'] ?? 'Gain muscle',
+      'focusAreas': metadata['fokus_area'] ?? <String>[],
+      'activityLevel': metadata['tingkat_aktivitas'] ?? 'Moderately active',
+      'motivations': metadata['motivasi'] ?? <String>[],
+      'places': metadata['tempat_latihan'] ?? <String>[],
+      'commitment': metadata['komitmen'] ?? 'At least 3 months',
+      'trainingDays': metadata['hari_latihan'] ?? <int>[0, 2, 4, 5],
+    };
+  }
+
+  /// Memulihkan profil pengguna dari metadata dan cache lokal.
+  void _restoreProfile(User? user) {
+    if (user == null) {
+      _current = null;
+      return;
+    }
+
+    final metadata = user.userMetadata ?? <String, dynamic>{};
+
+    final saved = _store.readMap(_profileKey(user.id));
+
+    final profileData = <String, dynamic>{
+      ..._metadataToProfile(metadata),
+      ...?saved,
+      'email': user.email ?? '',
+    };
+
+    _current = UserProfile.fromJson(profileData);
+  }
+
+  /// REGISTER
+  /// Membuat akun Supabase dan mengirim data onboarding.
   Future<String?> register({
     required String email,
     required String password,
     required UserProfile profile,
   }) async {
-    final key = _normalize(email);
-    if (_accounts.containsKey(key)) {
-      return 'Email ini sudah terdaftar. Silakan login.';
-    }
-    profile.email = key;
-    _accounts[key] = _Account(passwordHash: _hash(key, password), profile: profile);
-    await _persist();
-    await _store.writeString(_sessionKey, key);
-    _current = profile;
-    notifyListeners();
-    return null;
-  }
+    try {
+      final normalized = _normalize(email);
 
-  Future<String?> login({required String email, required String password}) async {
-    final key = _normalize(email);
-    final account = _accounts[key];
-    if (account == null) {
-      return 'Akun dengan email ini belum terdaftar.';
-    }
-    if (account.passwordHash != _hash(key, password)) {
-      return 'Password salah.';
-    }
-    await _store.writeString(_sessionKey, key);
-    _current = account.profile;
-    notifyListeners();
-    return null;
-  }
+      _pendingConfirmationEmail = null;
 
-  Future<void> logout() async {
-    await _store.remove(_sessionKey);
-    _current = null;
-    notifyListeners();
-  }
+      // Salin profil tanpa mengubah objek asli onboarding.
+      final newProfile = profile.copy();
+      newProfile.email = normalized;
 
-  Future<void> deleteAccount() async {
-    final user = _current;
-    if (user == null) return;
-    _accounts.remove(user.email);
-    await _persist();
-    await _store.remove(_sessionKey);
-    _current = null;
-    notifyListeners();
-  }
-
-  Future<void> updateProfile(void Function(UserProfile p) change) async {
-    final user = _current;
-    if (user == null) return;
-    change(user);
-    await _persist();
-    notifyListeners();
-  }
-
-  Future<void> _persist() {
-    final map = <String, dynamic>{};
-    _accounts.forEach((k, v) => map[k] = v.toJson());
-    return _store.writeMap(_accountsKey, map);
-  }
-}
-
-class _Account {
-  _Account({required this.passwordHash, required this.profile});
-
-  final String passwordHash;
-  final UserProfile profile;
-
-  Map<String, dynamic> toJson() => {
-        'passwordHash': passwordHash,
-        'profile': profile.toJson(),
-      };
-
-  factory _Account.fromJson(Map<String, dynamic> j) => _Account(
-        passwordHash: (j['passwordHash'] ?? '') as String,
-        profile: UserProfile.fromJson(
-          (j['profile'] as Map?)?.cast<String, dynamic>() ?? <String, dynamic>{},
-        ),
+      // Metadata akan dibaca oleh trigger handle_new_user().
+      final result = await _auth.signUp(
+        email: normalized,
+        password: password,
+        data: newProfile.toSignUpMetadata(),
       );
+
+      if (result.user == null) {
+        return 'Pendaftaran belum berhasil.';
+      }
+
+      final session = result.session;
+
+      if (session != null) {
+        // Akun berhasil dibuat dan sesi tersedia.
+        // Simpan cache hanya jika benar-benar login.
+        try {
+          await _store.writeMap(
+            _profileKey(session.user.id),
+            newProfile.toJson(),
+          );
+        } catch (e) {
+          // Gagal menyimpan cache tidak berarti
+          // registrasi Supabase gagal.
+          debugPrint('Gagal menyimpan cache profil: $e');
+        }
+
+        _current = newProfile;
+        _pendingConfirmationEmail = null;
+      } else {
+        // Confirm Email aktif:
+        // akun belum mempunyai sesi login.
+        _current = null;
+        _pendingConfirmationEmail = normalized;
+      }
+
+      notifyListeners();
+      return null;
+    } on AuthException catch (e) {
+      debugPrint('Register Auth error: ${e.message}');
+      return e.message;
+    } catch (e) {
+      debugPrint('Register error: $e');
+      return 'Pendaftaran gagal: $e';
+    }
+  }
+
+  /// LOGIN
+  /// Autentikasi menggunakan Supabase.
+  Future<String?> login({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final result = await _auth.signInWithPassword(
+        email: _normalize(email),
+        password: password,
+      );
+
+      final session = result.session;
+
+      if (session == null) {
+        return 'Login gagal. Periksa verifikasi email.';
+      }
+
+      _pendingConfirmationEmail = null;
+      _restoreProfile(session.user);
+
+      notifyListeners();
+      return null;
+    } on AuthException catch (e) {
+      debugPrint('Login Auth error: ${e.message}');
+      return e.message;
+    } catch (e) {
+      debugPrint('Login error: $e');
+      return 'Login gagal: $e';
+    }
+  }
+
+  /// LOGOUT
+  /// Mengakhiri sesi pengguna di Supabase.
+  Future<void> logout() async {
+    await _auth.signOut();
+
+    _current = null;
+    _pendingConfirmationEmail = null;
+
+    notifyListeners();
+  }
+
+  /// UPDATE PROFILE
+  /// Sementara disimpan ke cache lokal.
+  ///
+  /// Sinkronisasi ke tabel profiles dan user_profiles
+  /// akan dilakukan pada tahap CRUD Profile.
+  Future<void> updateProfile(void Function(UserProfile p) change) async {
+    final user = _auth.currentSession?.user;
+    final current = _current;
+
+    if (user == null || current == null) {
+      return;
+    }
+
+    final updated = current.copy();
+    change(updated);
+
+    await _store.writeMap(_profileKey(user.id), updated.toJson());
+
+    _current = updated;
+    notifyListeners();
+  }
+
+  /// DELETE ACCOUNT
+  /// Membutuhkan implementasi backend yang aman.
+  Future<void> deleteAccount() async {
+    throw UnsupportedError(
+      'Penghapusan akun Supabase belum diimplementasikan.',
+    );
+  }
+
+  @override
+  void dispose() {
+    _subscription.cancel();
+    super.dispose();
+  }
 }
