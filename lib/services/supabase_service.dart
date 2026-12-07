@@ -1,31 +1,47 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-// Layanan koneksi database Supabase
+/// Layanan koneksi Supabase untuk aplikasi WellMate.
 class SupabaseService {
-  // Kredensial project Supabase WellMate
-  static const String supabaseUrl = 'https://zxpqhonlyirpdmckvlmu.supabase.co';
-  static const String supabaseAnonKey = 'sb_publishable_7Bnum3DCjs5Zgdkg5ZLc7A_SY9pxnVS';
+  // Konfigurasi project Supabase WellMate.
+  static const String supabaseUrl =
+      'https://zxpqhonlyirpdmckvlmu.supabase.co';
 
-  // Inisialisasi koneksi awal ke Supabase
+  static const String supabasePublishableKey =
+      'sb_publishable_7Bnum3DCjs5Zgdkg5ZLc7A_SY9pxnVS';
+
+  /// Inisialisasi Supabase sebelum aplikasi dijalankan.
   static Future<void> initialize() async {
-    // Menghindari error jika kredensial belum diisi
-    if (supabaseUrl.contains('YOUR_PROJECT_ID')) {
-      debugPrint('PERINGATAN: Supabase URL dan Anon Key belum diisi di lib/services/supabase_service.dart');
-      return;
+    // Memastikan konfigurasi Supabase valid.
+    if (!supabaseUrl.startsWith('https://') ||
+        !supabasePublishableKey.startsWith('sb_publishable_')) {
+      throw StateError(
+        'Konfigurasi Supabase WellMate belum valid.',
+      );
     }
 
     try {
       await Supabase.initialize(
         url: supabaseUrl,
-        anonKey: supabaseAnonKey,
+        publishableKey: supabasePublishableKey,
       );
-      debugPrint('Koneksi Supabase berhasil diinisialisasi!');
+
+      debugPrint('Supabase berhasil diinisialisasi!');
     } catch (e) {
-      debugPrint('Gagal menghubungkan ke Supabase: $e');
+      debugPrint('Gagal menginisialisasi Supabase: $e');
+      rethrow;
     }
   }
 
-  // Mengakses client Supabase untuk operasi database (CRUD)
-  static SupabaseClient get client => Supabase.instance.client;
+  /// Mengakses Supabase Client untuk Auth, CRUD, dan Storage.
+  static SupabaseClient get client =>
+      Supabase.instance.client;
+
+  /// Mendapatkan ID pengguna yang sedang login.
+  static String? get currentUserId =>
+      client.auth.currentUser?.id;
+
+  /// Memeriksa apakah pengguna memiliki sesi login.
+  static bool get isLoggedIn =>
+      client.auth.currentSession != null;
 }
