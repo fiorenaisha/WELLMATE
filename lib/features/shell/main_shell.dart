@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -79,6 +81,8 @@ class WmNavBar extends StatelessWidget {
   static const double barHeight = 77;
   static const double overhang = 20;
 
+  static const Duration _moveDuration = Duration(milliseconds: 260);
+
   static const List<_NavItem> _items = [
     _NavItem('Home', Icons.home_outlined, Icons.home_rounded),
     _NavItem('FitConnect', Icons.diversity_3_outlined, Icons.add_rounded),
@@ -99,81 +103,122 @@ class WmNavBar extends StatelessWidget {
           final w = constraints.maxWidth;
           // Posisi ikon mengikuti Figma: x = 56, 131, 206, 281, 356 dari lebar 402.
           double centerX(int i) => w * (56 + i * 75) / 402;
-          final activeX = centerX(index);
-          return Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                top: overhang,
-                child: const ColoredBox(color: AppColors.nav),
-              ),
-              // Lekukan hitam di belakang tombol aktif.
-              AnimatedPositioned(
-                duration: const Duration(milliseconds: 260),
-                curve: Curves.easeOutCubic,
-                left: activeX - 40,
-                top: overhang - 14,
-                child: Container(
-                  width: 80,
-                  height: 56,
-                  decoration: const BoxDecoration(
-                    color: AppColors.background,
-                    borderRadius: BorderRadius.vertical(bottom: Radius.circular(40)),
-                  ),
-                ),
-              ),
-              for (var i = 0; i < _items.length; i++)
-                if (i != index)
+          // Lekukan dan tombol kuning bergerak bersama ke tab yang aktif.
+          return TweenAnimationBuilder<double>(
+            tween: Tween<double>(end: centerX(index)),
+            duration: _moveDuration,
+            curve: Curves.easeOutCubic,
+            builder: (context, activeX, _) {
+              return Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  // Bar abu-abu dengan lekukan transparan (bukan kotak hitam),
+                  // sehingga konten halaman tetap terlihat di dalam lekukan.
                   Positioned(
-                    left: centerX(i) - 24,
-                    top: overhang + 16,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    top: overhang,
+                    child: CustomPaint(
+                      painter: _NotchedBarPainter(
+                        notchCenterX: activeX,
+                        color: AppColors.nav,
+                      ),
+                    ),
+                  ),
+                  for (var i = 0; i < _items.length; i++)
+                    if (i != index)
+                      Positioned(
+                        left: centerX(i) - 24,
+                        top: overhang + 16,
+                        child: Semantics(
+                          button: true,
+                          label: _items[i].label,
+                          child: InkResponse(
+                            onTap: () => onTap(i),
+                            radius: 28,
+                            child: SizedBox(
+                              width: 48,
+                              height: 48,
+                              child: Icon(_items[i].icon, color: const Color(0xFF8E8E93), size: 28),
+                            ),
+                          ),
+                        ),
+                      ),
+                  // Tombol kuning aktif.
+                  Positioned(
+                    left: activeX - 26,
+                    top: overhang - 12,
                     child: Semantics(
                       button: true,
-                      label: _items[i].label,
-                      child: InkResponse(
-                        onTap: () => onTap(i),
-                        radius: 28,
-                        child: SizedBox(
-                          width: 48,
-                          height: 48,
-                          child: Icon(_items[i].icon, color: const Color(0xFF8E8E93), size: 28),
+                      selected: true,
+                      label: index == MainShellState.fitConnect ? 'Buat post' : _items[index].label,
+                      child: GestureDetector(
+                        onTap: onBubbleTap,
+                        child: Container(
+                          width: 52,
+                          height: 52,
+                          decoration: const BoxDecoration(
+                            color: AppColors.button,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(_items[index].activeIcon, color: Colors.white, size: 28),
                         ),
                       ),
                     ),
                   ),
-              // Tombol kuning aktif.
-              AnimatedPositioned(
-                duration: const Duration(milliseconds: 260),
-                curve: Curves.easeOutCubic,
-                left: activeX - 26,
-                top: overhang - 12,
-                child: Semantics(
-                  button: true,
-                  selected: true,
-                  label: index == MainShellState.fitConnect ? 'Buat post' : _items[index].label,
-                  child: GestureDetector(
-                    onTap: onBubbleTap,
-                    child: Container(
-                      width: 52,
-                      height: 52,
-                      decoration: const BoxDecoration(
-                        color: AppColors.button,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(_items[index].activeIcon, color: Colors.white, size: 28),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+                ],
+              );
+            },
           );
         },
       ),
     );
   }
+}
+
+/// Menggambar bar navbar lalu "melubangi" lekukan melingkar di sekitar
+/// tombol aktif. Area lekukan benar-benar transparan, jadi konten halaman
+/// di belakang navbar tetap terlihat.
+class _NotchedBarPainter extends CustomPainter {
+  const _NotchedBarPainter({required this.notchCenterX, required this.color});
+
+  final double notchCenterX;
+  final Color color;
+
+  /// Pusat tombol kuning berada 14 px di bawah tepi atas bar
+  /// (tombol 52 px, mulai 12 px di atas bar).
+  static const double _centerY = 14;
+
+  /// Jari-jari lekukan: jari-jari tombol (26) + celah 10 px.
+  static const double _radius = 36;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final x = notchCenterX;
+    // Titik potong lingkaran lekukan dengan tepi atas bar (y = 0).
+    final dx = math.sqrt(_radius * _radius - _centerY * _centerY);
+
+    final path = Path()
+      ..moveTo(0, 0)
+      ..lineTo(x - dx, 0)
+      ..arcToPoint(
+        Offset(x + dx, 0),
+        radius: const Radius.circular(_radius),
+        largeArc: true,
+        clockwise: false,
+      )
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(covariant _NotchedBarPainter old) =>
+      old.notchCenterX != notchCenterX || old.color != color;
 }
 
 class _NavItem {
