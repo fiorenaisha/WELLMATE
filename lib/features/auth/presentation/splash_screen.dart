@@ -95,7 +95,6 @@ class _SplashScreenState extends State<SplashScreen>
 
       body: AnimatedBuilder(
         animation: _controller,
-
         builder: (context, child) {
           final double t = _controller.value;
 
@@ -124,51 +123,49 @@ class _SplashScreenState extends State<SplashScreen>
 
           final Size screenSize = MediaQuery.of(context).size;
 
-          return Stack(
-            alignment: Alignment.center,
-
-            children: [
-              // Efek sapuan emas diagonal.
-              Positioned.fill(
-                child: Opacity(
-                  opacity: (1 - sweepOut).clamp(0.0, 1.0).toDouble(),
-
-                  child: CustomPaint(
-                    painter: _SweepPainter(progress: sweepIn),
-                    size: screenSize,
-                  ),
-                ),
-              ),
-
-              // Logo dan tulisan WellMate.
-              Column(
-                mainAxisSize: MainAxisSize.min,
-
-                children: [
-                  Transform.scale(
-                    scale: logoScale,
-
-                    child: Image.asset(Assets.logo, width: 140),
-                  ),
-
-                  const SizedBox(height: 18),
-
-                  Opacity(
-                    opacity: wordmark,
-
-                    child: Text(
-                      'WELLMATE',
-                      style: AppText.m(
-                        24,
-                        weight: FontWeight.w500,
-                        color: AppColors.button,
-                        letterSpacing: 9,
-                      ),
+          return SizedBox.expand(
+            child: Stack(
+              fit: StackFit.expand,
+              alignment: Alignment.center,
+              children: [
+                // Efek sapuan emas diagonal.
+                Positioned.fill(
+                  child: Opacity(
+                    opacity: (1 - sweepOut).clamp(0.0, 1.0).toDouble(),
+                    child: CustomPaint(
+                      painter: _SweepPainter(progress: sweepIn),
+                      size: screenSize,
                     ),
                   ),
-                ],
-              ),
-            ],
+                ),
+
+                // Logo dan tulisan WellMate di tengah layar.
+                Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Transform.scale(
+                        scale: logoScale,
+                        child: Image.asset(Assets.logo, width: 140),
+                      ),
+                      const SizedBox(height: 18),
+                      Opacity(
+                        opacity: wordmark,
+                        child: Text(
+                          'WELLMATE',
+                          style: AppText.m(
+                            24,
+                            weight: FontWeight.w500,
+                            color: AppColors.button,
+                            letterSpacing: 9,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           );
         },
       ),
