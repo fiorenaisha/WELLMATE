@@ -7,10 +7,10 @@ Proyek Kelompok 3 — Teknologi Berkembang D
 | No | Nama | NRP | GitHub |
 |----|------|-----|--------|
 | 1 | Audrey Sophia | 5026241014 | [@audreysophia](https://github.com/audreysophia) |
-| 2 | Hilman Azizan | 5026241062 | [@AthayaHafidz](https://github.com/AthayaHafidz) (bareng Athaya) |
+| 2 | Hilman Azizan | 5026241062 | [@HilmanAzizanWibawa](https://github.com/HilmanAzizanWibawa) |
 | 3 | Tessalonika S. | 5026241137 | [@tessasamosir](https://github.com/tessasamosir) |
 | 4 | Athaya Hafidz | 5026241173 | [@AthayaHafidz](https://github.com/AthayaHafidz) |
-| 5 | Christabel A. | 5026241016 | [@fiorenaisha](https://github.com/fiorenaisha) (bareng Fiorena) |
+| 5 | Christabel A. | 5026241016 | [@christabelarrowinaa](https://github.com/christabelarrowinaa) |
 | 6 | Fiorena Aisha | 5026241089 | [@fiorenaisha](https://github.com/fiorenaisha) |
 
 # WellMate
